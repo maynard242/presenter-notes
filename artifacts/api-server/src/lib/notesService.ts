@@ -19,6 +19,7 @@ const ORDER_BY_RECENT = [
 export interface ListFilters {
   search?: string;
   event?: string;
+  tag?: string;
   limit?: number;
   offset?: number;
 }
@@ -27,7 +28,8 @@ function checkedFilters(filters: ListFilters, maximum: number, defaultLimit: num
   const limit = filters.limit ?? defaultLimit;
   const offset = filters.offset ?? 0;
   if (!Number.isInteger(limit) || limit < 1 || limit > maximum || !Number.isInteger(offset) || offset < 0 || offset > 100000 ||
-      [filters.search, filters.event].some((s) => s !== undefined && (typeof s !== "string" || s.length > 256))) {
+      [filters.search, filters.event].some((s) => s !== undefined && (typeof s !== "string" || s.length > 256)) ||
+      (filters.tag !== undefined && (typeof filters.tag !== "string" || filters.tag.length < 1 || filters.tag.length > 64))) {
     throw new ServiceError(400, "Invalid note pagination or filter");
   }
   return { ...filters, limit, offset };
@@ -40,6 +42,10 @@ function ownerConditions(userId: string, filters: ListFilters) {
     conditions.push(or(ilike(notesTable.title, pattern), ilike(notesTable.event, pattern), ilike(notesTable.content, pattern))!);
   }
   if (filters.event) conditions.push(ilike(notesTable.event, `%${escapeLike(filters.event)}%`));
+  // Case-insensitive exact tag match. Bound parameter; no LIKE wildcards.
+  if (filters.tag) {
+    conditions.push(sql`exists (select 1 from unnest(${notesTable.tags}) as matched_tag where lower(matched_tag) = lower(${filters.tag}))`);
+  }
   return and(...conditions);
 }
 
@@ -189,6 +195,7 @@ export async function updateNoteForUser(
     eventDate: string | null;
     content: string;
     tags: string[];
+    filename: string | null;
   }>,
 ): Promise<Note | null> {
   validateNoteId(id);

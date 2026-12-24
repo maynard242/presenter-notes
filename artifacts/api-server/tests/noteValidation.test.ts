@@ -44,6 +44,12 @@ describe("shared note input boundary", () => {
     expect(() => validateUpdateNote({ userId: "victim" })).toThrow();
     expect(validateCreateNote({ ...valid, userId: "victim" })).toEqual(valid);
   });
+  it("accepts partial filename updates and rejects blank or oversized filenames", () => {
+    expect(validateUpdateNote({ filename: "talk.md" })).toEqual({ filename: "talk.md" });
+    expect(validateUpdateNote({ filename: null })).toEqual({ filename: null });
+    expect(() => validateUpdateNote({ filename: " " })).toThrow();
+    expect(() => validateUpdateNote({ filename: "x".repeat(256) })).toThrow();
+  });
   it("counts all stored note text fields for quotas", () => {
     expect(noteSizeBytes({ title: "a", event: "b", content: "💡", tags: ["c"], eventDate: "2025-01-01", filename: "d" })).toBe(18);
   });

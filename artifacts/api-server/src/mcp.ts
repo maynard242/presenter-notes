@@ -16,7 +16,9 @@ import { ServiceError } from "./lib/errors";
 import {
   createNoteFromMarkdown,
   getNoteForUser,
+  listEventsForUser,
   listNoteSummariesForUser,
+  updateNoteForUser,
 } from "./lib/notesService";
 
 const AGENT_API_KEY = process.env.AGENT_API_KEY ?? "";
@@ -52,7 +54,7 @@ function createMcpServer(): McpServer {
     {
       capabilities: { tools: {} },
       instructions:
-        "Personal presenter notes server. Use these tools to upload markdown notes, list/search existing talking points, and retrieve full note content. Notes are organized by event and date.",
+        "Personal presenter notes server. Use these tools to upload and update markdown notes, list events, list/search existing talking points, and retrieve full note content. Notes are organized by event, date, and tags. Deletion stays in the authenticated web UI.",
     },
   );
 
@@ -106,13 +108,19 @@ function createMcpServer(): McpServer {
     "list_notes",
     {
       description:
-        "List presenter notes, optionally filtered by event name. Returns metadata and SQL-projected previews, not full bodies. Use limit/offset to page and get_note for full content.",
+        "List presenter notes, optionally filtered by event name and/or tag. Returns metadata and SQL-projected previews, not full bodies. Use limit/offset to page and get_note for full content.",
       inputSchema: {
         event: z
           .string()
           .max(256)
           .optional()
           .describe("Optional event name to filter by (case-insensitive partial match)"),
+        tag: z
+          .string()
+          .min(1)
+          .max(NOTE_LIMITS.tag)
+          .optional()
+          .describe("Optional tag to filter by (case-insensitive exact match)"),
         limit: z
           .number()
           .int()
@@ -123,10 +131,11 @@ function createMcpServer(): McpServer {
         offset: z.number().int().min(0).max(100000).optional().describe("Page offset (default 0)"),
       },
     },
-    async ({ event, limit, offset }) => safeToolCall(async () => {
+    async ({ event, tag, limit, offset }) => safeToolCall(async () => {
       if (!AGENT_OWNER_USER_ID) return ownerNotConfigured();
       const rows = await listNoteSummariesForUser(AGENT_OWNER_USER_ID, {
         event,
+        tag,
         limit: limit ?? 25,
         offset: offset ?? 0,
       });
@@ -140,9 +149,15 @@ function createMcpServer(): McpServer {
     "search_notes",
     {
       description:
-        "Search presenter notes across title, event, and content. Returns matching notes with previews.",
+        "Search presenter notes across title, event, and content. Optionally filter by tag. Returns matching notes with previews. Use limit/offset to page.",
       inputSchema: {
         query: z.string().min(1).max(256).describe("Search query (case-insensitive substring match)"),
+        tag: z
+          .string()
+          .min(1)
+          .max(NOTE_LIMITS.tag)
+          .optional()
+          .describe("Optional tag to filter by (case-insensitive exact match)"),
         limit: z
           .number()
           .int()
@@ -150,13 +165,35 @@ function createMcpServer(): McpServer {
           .max(100)
           .optional()
           .describe("Max number of results to return (default 25)"),
+        offset: z.number().int().min(0).max(100000).optional().describe("Page offset (default 0)"),
       },
     },
-    async ({ query, limit }) => safeToolCall(async () => {
+    async ({ query, tag, limit, offset }) => safeToolCall(async () => {
       if (!AGENT_OWNER_USER_ID) return ownerNotConfigured();
-      const rows = await listNoteSummariesForUser(AGENT_OWNER_USER_ID, { search: query, limit: limit ?? 25 });
+      const rows = await listNoteSummariesForUser(AGENT_OWNER_USER_ID, {
+        search: query,
+        tag,
+        limit: limit ?? 25,
+        offset: offset ?? 0,
+      });
       return {
         content: [{ type: "text" as const, text: JSON.stringify(rows.notes, null, 2) }],
+      };
+    }),
+  );
+
+  server.registerTool(
+    "list_events",
+    {
+      description:
+        "List distinct event names for the owner's notes, sorted alphabetically (up to 1000). Use these names to filter list_notes.",
+      inputSchema: {},
+    },
+    async () => safeToolCall(async () => {
+      if (!AGENT_OWNER_USER_ID) return ownerNotConfigured();
+      const events = await listEventsForUser(AGENT_OWNER_USER_ID);
+      return {
+        content: [{ type: "text" as const, text: JSON.stringify(events, null, 2) }],
       };
     }),
   );
@@ -180,6 +217,68 @@ function createMcpServer(): McpServer {
       if (!note) {
         return {
           isError: true,
+          content: [{ type: "text" as const, text: `No note found with id ${id}` }],
+        };
+      }
+      return { content: [{ type: "text" as const, text: JSON.stringify(note, null, 2) }] };
+    }),
+  );
+
+  server.registerTool(
+    "update_note",
+    {
+      description:
+        "Update an existing note by numeric id. Only submitted fields change. Pass eventDate: null to clear a date. Does not delete notes.",
+      inputSchema: {
+        id: z
+          .number()
+          .int()
+          .min(1).max(2147483647)
+          .describe("Numeric note id (from list_notes or search_notes)"),
+        title: z.string().min(1).max(NOTE_LIMITS.title).optional().describe("Optional replacement title"),
+        event: z.string().min(1).max(NOTE_LIMITS.event).optional().describe("Optional replacement event name"),
+        eventDate: z
+          .string()
+          .refine(isCalendarDate, "Use a valid calendar date (YYYY-MM-DD)")
+          .nullable()
+          .optional()
+          .describe("Optional event date in YYYY-MM-DD format, or null to clear the date"),
+        tags: z.array(z.string().min(1).max(NOTE_LIMITS.tag)).max(NOTE_LIMITS.tags).optional().describe("Optional replacement tags array"),
+        content: z
+          .string()
+          .max(NOTE_LIMITS.contentBytes)
+          .refine((value) => Buffer.byteLength(value, "utf8") <= NOTE_LIMITS.contentBytes, "Content exceeds 256 KiB")
+          .optional()
+          .describe("Optional replacement markdown content (256 KiB UTF-8 max)"),
+        filename: z
+          .string()
+          .min(1)
+          .max(NOTE_LIMITS.filename)
+          .nullable()
+          .optional()
+          .describe("Optional replacement filename, or null to clear it"),
+      },
+    },
+    async ({ id, title, event, eventDate, tags, content, filename }) => safeToolCall(async () => {
+      if (!AGENT_OWNER_USER_ID) return ownerNotConfigured();
+      const patch = {
+        ...(title !== undefined ? { title } : {}),
+        ...(event !== undefined ? { event } : {}),
+        ...(eventDate !== undefined ? { eventDate } : {}),
+        ...(tags !== undefined ? { tags } : {}),
+        ...(content !== undefined ? { content } : {}),
+        ...(filename !== undefined ? { filename } : {}),
+      };
+      if (Object.keys(patch).length === 0) {
+        return {
+          isError: true as const,
+          content: [{ type: "text" as const, text: "Provide at least one field to update: title, event, eventDate, tags, content, or filename." }],
+        };
+      }
+      const note = await updateNoteForUser(AGENT_OWNER_USER_ID, id, patch);
+      if (!note) {
+        return {
+          isError: true as const,
           content: [{ type: "text" as const, text: `No note found with id ${id}` }],
         };
       }
