@@ -1,5 +1,24 @@
 # Security review
 
+## Agent auth, stats, and pool hardening — 2026-12-24
+
+Scope: remaining review follow-ups approved for `main`. Not a penetration test.
+
+### Changes
+
+- **Header-only agent authentication:** `/api/notes/agent-upload` now requires `Authorization: Bearer` or `X-API-Key`. Body `apiKey` is ignored. Query-string credentials remain rejected.
+- **Failed agent-auth throttle:** REST agent upload and `/api/mcp` share an in-memory limiter keyed by the connecting socket address. After 10 failures in 60 seconds the handler returns `429` with `Retry-After`. The map is capped at 1024 clients. Successful authentication clears the client bucket. This is per process/instance, not a global cluster limit.
+- **Stats payload:** `/api/notes/stats` now returns `totalNotes`, `totalEvents`, and `topEvents` only. It no longer loads five full note bodies.
+- **OpenAPI `/notes` filters:** `search` and `event` now declare `maxLength: 256`, matching `/notes/page` and service validation.
+- **PostgreSQL pool:** `PG_POOL_MAX` can set pool size (1–50). Default is 1 on Vercel and 10 otherwise.
+- **Health check:** `/api/healthz` remains a lightweight process check and does not query PostgreSQL.
+
+### Verification limits
+
+Local tests cover header-only auth, body-key rejection, throttle burst/recovery/cap, stats query count, and pool-size resolution. PostgreSQL integration suites still skip without `TEST_DATABASE_URL`. In-memory throttling does not coordinate across Vercel instances.
+
+---
+
 ## Response-header and dependency refresh — 2026-11-15
 
 Scope: dependency advisories that landed after 2026-10-31, deployment security headers, and build supply-chain settings. Not a penetration test.
@@ -66,7 +85,7 @@ Typecheck, workspace build, Vercel packaging, and dependency audit passed. The f
 - Apply only `lib/db/migrations/0001_resource_hardening.sql` via `lib/db/scripts/harden.mjs --apply`, then `--verify`, before deploying. It creates a guard table and two owner indexes, takes bounded migration locks, and verifies exact committed catalog shape. It never changes note contents/ownership. Index creation can briefly block writes. Backups and restoration readiness remain an operations responsibility; no forced schema push is authorized by this procedure.
 - Configure production `APP_ORIGINS` before rollout. Preview/custom domains need explicit entries in the intended environment. Do not rely on forwarded headers or deployment metadata as implicit trust.
 - Fixed minute windows permit bursts across boundaries, and per-user limits do not impose a global account/storage ceiling. Unauthenticated parsing/Clerk costs, signup policy, edge limits and deliberate load attacks remain hosting/auth policy concerns. Direct SQL writers can bypass app locks and quotas.
-- Existing oversized/invalid legacy records are retained, and full-content GET/stats/legacy responses can still include those old bodies. Offset pagination is deterministic for a stable dataset, not a cross-request snapshot.
+- Existing oversized/invalid legacy records are retained, and full-content GET/legacy list responses can still include those old bodies. `/api/notes/stats` returns counts and top events only. Offset pagination is deterministic for a stable dataset, not a cross-request snapshot.
 - No production note is created, edited, deleted, or read for smoke testing. Live authenticated browser CRUD, a real Clerk session flow, backup restoration, account enumeration, brute-force resistance and load testing are outside this release's verification. Public smoke checks cover landing/sign-in/static/health routes and unauthorized API/MCP rejection.
 
 ---

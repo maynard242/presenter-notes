@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { Server } from "node:http";
 
@@ -17,6 +17,7 @@ vi.mock("../src/lib/notesService", () => service);
 const budgets = vi.hoisted(() => ({ consumeBudget: vi.fn() }));
 vi.mock("../src/lib/resourceGuards", () => budgets);
 import { serviceErrorHandler, ServiceError } from "../src/lib/errors";
+import { AGENT_AUTH_THROTTLE, resetAgentAuthThrottle } from "../src/lib/agentAuthThrottle";
 vi.mock("@clerk/express", () => ({
   getAuth: (req: express.Request) => ({
     userId: req.headers["x-test-user"] ?? null,
@@ -45,6 +46,10 @@ afterAll(async () => {
     server.close((err) => (err ? reject(err) : resolve())),
   );
   vi.unstubAllEnvs();
+});
+
+beforeEach(() => {
+  resetAgentAuthThrottle();
 });
 
 async function upload(
@@ -82,11 +87,19 @@ describe("REST agent authentication", () => {
     },
   );
 
-  it("preserves legacy body-key authentication", async () => {
+  it("rejects a body apiKey without a valid header", async () => {
+    const res = await upload({ ...payload, apiKey: "synthetic-agent-key" });
+    expect(res.status).toBe(401);
+    expect(service.createNoteFromMarkdown).not.toHaveBeenCalled();
+  });
+
+  it("ignores a body apiKey when a valid header is present", async () => {
     service.createNoteFromMarkdown.mockResolvedValue({ id: 1 });
-    expect(
-      (await upload({ ...payload, apiKey: "synthetic-agent-key" })).status,
-    ).toBe(201);
+    const res = await upload(
+      { ...payload, apiKey: "wrong-body-key" },
+      { Authorization: "Bearer synthetic-agent-key" },
+    );
+    expect(res.status).toBe(201);
   });
 
   it.each([
@@ -111,6 +124,21 @@ describe("REST agent authentication", () => {
       (await upload(payload, {}, "?apiKey=synthetic-agent-key")).status,
     ).toBe(401);
     expect(service.createNoteFromMarkdown).not.toHaveBeenCalled();
+  });
+
+  it("throttles a burst of failed agent uploads and recovers after reset", async () => {
+    for (let i = 0; i < AGENT_AUTH_THROTTLE.maxFailures; i += 1) {
+      expect((await upload(payload, { Authorization: "Bearer wrong" })).status).toBe(401);
+    }
+    const blocked = await upload(payload, { Authorization: "Bearer synthetic-agent-key" });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(await blocked.json()).toEqual({ error: "Too many failed authentication attempts" });
+    expect(service.createNoteFromMarkdown).not.toHaveBeenCalled();
+
+    resetAgentAuthThrottle();
+    service.createNoteFromMarkdown.mockResolvedValue({ id: 1 });
+    expect((await upload(payload, { Authorization: "Bearer synthetic-agent-key" })).status).toBe(201);
   });
 
   it("never accepts a caller-supplied owner", async () => {

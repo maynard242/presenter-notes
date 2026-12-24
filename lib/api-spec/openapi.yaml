@@ -39,12 +39,14 @@ paths:
           required: false
           schema:
             type: string
+            maxLength: 256
           description: Case-insensitive substring search across title, event, and content; combines with the event filter
         - name: event
           in: query
           required: false
           schema:
             type: string
+            maxLength: 256
           description: Filter by event name (partial match)
         - name: limit
           in: query
@@ -158,7 +160,7 @@ paths:
       operationId: getNotesStats
       tags: [notes]
       summary: Get notes statistics
-      description: Returns summary stats for the dashboard
+      description: Returns owner-scoped counts and top events without full note bodies
       responses:
         "200":
           description: Notes statistics
@@ -272,7 +274,7 @@ paths:
       operationId: agentUploadNote
       tags: [notes]
       summary: Agent upload endpoint
-      description: Create a note using Authorization Bearer or X-API-Key header authentication. A legacy body apiKey is also accepted. Query-string authentication is not supported.
+      description: Create a note using Authorization Bearer or X-API-Key header authentication. Body and query-string credentials are not accepted.
       requestBody:
         required: true
         content:
@@ -290,6 +292,8 @@ paths:
           description: Bad request
         "401":
           description: Unauthorized
+        "429":
+          description: Too many failed authentication attempts; respect Retry-After
 
 components:
   schemas:
@@ -460,10 +464,6 @@ components:
     AgentUploadBody:
       type: object
       properties:
-        apiKey:
-          type: string
-          description: Legacy authentication fallback. Prefer Authorization Bearer or X-API-Key headers; an explicit header takes precedence.
-          deprecated: true
         filename:
           type: string
           minLength: 1
@@ -510,10 +510,6 @@ components:
           type: integer
         totalEvents:
           type: integer
-        recentNotes:
-          type: array
-          items:
-            $ref: "#/components/schemas/Note"
         topEvents:
           type: array
           items:
@@ -529,5 +525,4 @@ components:
       required:
         - totalNotes
         - totalEvents
-        - recentNotes
         - topEvents

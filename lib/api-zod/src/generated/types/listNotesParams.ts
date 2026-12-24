@@ -9,10 +9,12 @@
 export type ListNotesParams = {
   /**
    * Case-insensitive substring search across title, event, and content; combines with the event filter
+   * @maxLength 256
    */
   search?: string;
   /**
    * Filter by event name (partial match)
+   * @maxLength 256
    */
   event?: string;
   /**

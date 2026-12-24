@@ -4,6 +4,12 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { z } from "zod";
 import { logger } from "./lib/logger";
 import { checkAgentApiKey } from "./lib/agentAuth";
+import {
+  agentAuthClientId,
+  clearFailedAgentAuth,
+  failedAgentAuthRetryAfter,
+  recordFailedAgentAuth,
+} from "./lib/agentAuthThrottle";
 import { consumeBudget } from "./lib/resourceGuards";
 import { NOTE_LIMITS, isCalendarDate } from "./lib/noteValidation";
 import { ServiceError } from "./lib/errors";
@@ -187,7 +193,22 @@ function createMcpServer(): McpServer {
 const router: IRouter = Router();
 
 async function handleMcp(req: Request, res: Response): Promise<void> {
+  const clientId = agentAuthClientId(req);
+  const retryAfter = failedAgentAuthRetryAfter(clientId);
+  if (retryAfter) {
+    res
+      .status(429)
+      .set("Retry-After", String(retryAfter))
+      .json({
+        jsonrpc: "2.0",
+        error: { code: -32000, message: "Too many failed authentication attempts" },
+        id: null,
+      });
+    return;
+  }
+
   if (!checkAgentApiKey(req, AGENT_API_KEY)) {
+    recordFailedAgentAuth(clientId);
     res
       .status(401)
       .set("WWW-Authenticate", 'Bearer realm="presenter-notes"')
@@ -198,6 +219,7 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
       });
     return;
   }
+  clearFailedAgentAuth(clientId);
 
   try {
     if (AGENT_OWNER_USER_ID) await consumeBudget(AGENT_OWNER_USER_ID, "request");

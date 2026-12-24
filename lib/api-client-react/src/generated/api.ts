@@ -788,7 +788,7 @@ export const getGetNotesStatsUrl = () => {
 };
 
 /**
- * Returns summary stats for the dashboard
+ * Returns owner-scoped counts and top events without full note bodies
  * @summary Get notes statistics
  */
 export const getNotesStats = async (
@@ -1400,7 +1400,7 @@ export const getAgentUploadNoteUrl = () => {
 };
 
 /**
- * Create a note using Authorization Bearer or X-API-Key header authentication. A legacy body apiKey is also accepted. Query-string authentication is not supported.
+ * Create a note using Authorization Bearer or X-API-Key header authentication. Body and query-string credentials are not accepted.
  * @summary Agent upload endpoint
  */
 export const agentUploadNote = async (

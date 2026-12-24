@@ -100,6 +100,7 @@ The PostgreSQL suites exercise actual atomic rate windows, separately pooled con
 | `DEV_SERVER_HOST` | no | Explicit Vite listen host; default `localhost`. LAN listening must be deliberate. |
 | `DEV_ALLOWED_HOSTS` | no | Exact comma-separated additional Vite hostnames; URLs, wildcards, and domain suffix rules are rejected. |
 | `TEST_DATABASE_URL` | integration tests only | Disposable loopback PostgreSQL database whose name ends in `_test`; test schemas are created and dropped. |
+| `PG_POOL_MAX` | no | PostgreSQL pool size, integer 1–50. Defaults to `1` when `VERCEL` is set and `10` otherwise. |
 
 `SESSION_SECRET` is not used. On Replit, Clerk keys are auto-provisioned; set **both** `AGENT_API_KEY` and `AGENT_OWNER_USER_ID` for agent access.
 
@@ -161,14 +162,15 @@ The command automatically repairs Orval's split-Zod barrel using `scripts/finali
 | DELETE | `/api/notes/:id` | Clerk | Delete note |
 | POST | `/api/notes/upload` | Clerk | Upload a markdown file (parses frontmatter) |
 | GET | `/api/notes/events` | Clerk | List up to 1000 distinct events |
-| GET | `/api/notes/stats` | Clerk | Aggregate counts and five recent full notes (legacy shape) |
+| GET | `/api/notes/stats` | Clerk | Aggregate counts and top events; no full note bodies |
 | POST | `/api/notes/agent-upload` | `AGENT_API_KEY` | Programmatic upload from any agent |
 
 ### Agent REST upload
 
-Auth is via `Authorization: Bearer <AGENT_API_KEY>` (or `X-API-Key`). The legacy
-`apiKey` body field is still accepted but discouraged — body fields leak into
-request-body logs.
+Auth is via `Authorization: Bearer <AGENT_API_KEY>` (or `X-API-Key`). Body and
+query-string credentials are rejected. Failed agent authentication is throttled
+per connecting client: after 10 failures in 60 seconds the endpoint returns
+`429` with `Retry-After`.
 
 ```bash
 curl -X POST https://<your-domain>/api/notes/agent-upload \
@@ -180,7 +182,7 @@ curl -X POST https://<your-domain>/api/notes/agent-upload \
   }'
 ```
 
-The parser supports a small YAML-like subset: single-line `title`, `event`, `date` (or `eventDate`), and inline/list-style `tags`, not arbitrary YAML. Non-null title/event overrides take precedence; an explicit `eventDate: null` clears even a frontmatter date. Effective fields are validated after parsing. Uploads always create a new note; filenames are not deduplicated. A body `apiKey` is optional when using header authentication, and an explicit header takes precedence over a legacy body key.
+The parser supports a small YAML-like subset: single-line `title`, `event`, `date` (or `eventDate`), and inline/list-style `tags`, not arbitrary YAML. Non-null title/event overrides take precedence; an explicit `eventDate: null` clears even a frontmatter date. Effective fields are validated after parsing. Uploads always create a new note; filenames are not deduplicated.
 
 ## MCP Server (for Claude Desktop, Cursor, etc.)
 
@@ -232,8 +234,9 @@ Most MCP-aware clients accept the same Streamable HTTP URL directly. Point them 
 ## Security Notes
 
 - Both the REST agent endpoint and the MCP endpoint use a single shared `AGENT_API_KEY` secret.
-- Token comparison is constant-time (`crypto.timingSafeEqual`).
-- Query-param auth is intentionally **not** supported — secrets in URLs leak through proxy logs, browser history, and referer headers.
+- Token comparison is constant-time and does not short-circuit on length mismatch.
+- Query-param and body-field auth are intentionally **not** supported — secrets in URLs or bodies leak through proxy logs, browser history, and referer headers.
+- Failed agent authentication is throttled in memory per connecting address (10 failures / 60 seconds, at most 1024 tracked clients) and returns `429` with `Retry-After`.
 - All user-facing routes require a valid Clerk session.
 - All Drizzle queries use parameter binding.
 - All note operations are scoped to the authenticated user, or `AGENT_OWNER_USER_ID` for agents. Missing key/owner configuration fails closed.

@@ -58,16 +58,16 @@ The UI uses `/api/notes/page`: metadata/previews, default 25/max 100 notes with 
 
 ## Agent Integration (REST + MCP)
 
-The `AGENT_API_KEY` secret protects both REST and MCP. Set it and `AGENT_OWNER_USER_ID` in the Secrets tab. Missing configuration fails closed. Prefer header authentication; the REST body-key example below is legacy compatibility only. See README.md for the current header-only example.
+The `AGENT_API_KEY` secret protects both REST and MCP. Set it and `AGENT_OWNER_USER_ID` in the Secrets tab. Missing configuration fails closed. Use `Authorization: Bearer` or `X-API-Key`; body and query-string credentials are not accepted. See README.md for the current header-only example.
 
 ### REST endpoint (any HTTP-capable agent)
 
 ```
 POST /api/notes/agent-upload
 Content-Type: application/json
+Authorization: Bearer <AGENT_API_KEY secret>
 
 {
-  "apiKey": "<AGENT_API_KEY secret>",
   "filename": "my-talk.md",
   "content": "---\ntitle: My Talk\nevent: Conference 2025\ndate: 2025-06-01\ntags: [AI, product]\n---\n\n## Main points...",
   "title": "Optional override title",
