@@ -8,11 +8,6 @@
 
 export interface AgentUploadBody {
   /**
-   * Legacy authentication fallback. Prefer Authorization Bearer or X-API-Key headers; an explicit header takes precedence.
-   * @deprecated
-   */
-  apiKey?: string;
-  /**
    * @minLength 1
    * @maxLength 255
    */

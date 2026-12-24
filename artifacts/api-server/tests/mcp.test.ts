@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { Server } from "node:http";
 
@@ -6,13 +6,13 @@ const service = vi.hoisted(() => ({
   createNoteFromMarkdown: vi.fn(),
   getNoteForUser: vi.fn(),
   listNotesForUser: vi.fn(),
-  searchNotesForUser: vi.fn(),
   listNoteSummariesForUser: vi.fn(),
 }));
 vi.mock("../src/lib/notesService", () => service);
 const budgets = vi.hoisted(() => ({ consumeBudget: vi.fn() }));
 vi.mock("../src/lib/resourceGuards", () => budgets);
 import { ServiceError } from "../src/lib/errors";
+import { AGENT_AUTH_THROTTLE, resetAgentAuthThrottle } from "../src/lib/agentAuthThrottle";
 vi.mock("../src/lib/logger", () => ({ logger: { error: vi.fn() } }));
 
 let server: Server;
@@ -23,7 +23,7 @@ beforeAll(async () => {
   vi.stubEnv("AGENT_OWNER_USER_ID", "user-agent-owner");
   const { default: router } = await import("../src/mcp");
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: "1mb" }));
   app.use("/api", router);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -35,6 +35,10 @@ afterAll(async () => {
     server.close((err) => (err ? reject(err) : resolve())),
   );
   vi.unstubAllEnvs();
+});
+
+beforeEach(() => {
+  resetAgentAuthThrottle();
 });
 
 async function rpc(
@@ -99,6 +103,20 @@ describe("MCP security boundary", () => {
     },
   );
 
+  it("throttles a burst of failed MCP authentications and recovers after reset", async () => {
+    for (let i = 0; i < AGENT_AUTH_THROTTLE.maxFailures; i += 1) {
+      expect((await rpc("tools/list", {}, "wrong-key")).status).toBe(401);
+    }
+    const blocked = await rpc("tools/list");
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await result(blocked)).error.message).toBe("Too many failed authentication attempts");
+    for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
+
+    resetAgentAuthThrottle();
+    expect((await rpc("tools/list")).status).toBe(200);
+  });
+
   it("does not accept keys in URLs", async () => {
     expect(
       (await rpc("tools/list", {}, null, "?apiKey=synthetic-agent-key")).status,
@@ -136,6 +154,15 @@ describe("MCP security boundary", () => {
     expect((await result(res)).result.isError).toBe(true);
   });
 
+  it("rejects oversized UTF-8 tool content before storage", async () => {
+    const res = await rpc("tools/call", {
+      name: "upload_note",
+      arguments: { filename: "talk.md", content: "💡".repeat(70_000) },
+    });
+    expect(res.status).toBe(200);
+    expect((await result(res)).result.isError).toBe(true);
+    expect(service.createNoteFromMarkdown).not.toHaveBeenCalled();
+  });
   it("bounds list results before executing storage queries", async () => {
     const res = await rpc("tools/call", {
       name: "list_notes",

@@ -5,12 +5,10 @@
  * Presenter Notes API
  * OpenAPI spec version: 0.1.0
  */
-import type { Note } from "./note";
 import type { NotesStatsTopEventsItem } from "./notesStatsTopEventsItem";
 
 export interface NotesStats {
   totalNotes: number;
   totalEvents: number;
-  recentNotes: Note[];
   topEvents: NotesStatsTopEventsItem[];
 }

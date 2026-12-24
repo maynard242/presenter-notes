@@ -5,13 +5,12 @@ import { UploadCloud, File, AlertCircle, CheckCircle2, Loader2 } from "lucide-re
 import { useUploadNoteMarkdown, getListNotesQueryKey, getListNoteSummariesQueryKey, getGetNotesStatsQueryKey, getListEventsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { MAX_MARKDOWN_BYTES } from "@/lib/note-limits";
 
 interface UploadModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-
-const MAX_MARKDOWN_BYTES = 256 * 1024;
 
 export default function UploadModal({ open, onOpenChange }: UploadModalProps) {
   const [file, setFile] = useState<File | null>(null);

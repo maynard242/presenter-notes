@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetAgentAuthThrottle } from "../src/lib/agentAuthThrottle";
 import express from "express";
 
 const service = vi.hoisted(() => ({
@@ -10,11 +11,14 @@ const service = vi.hoisted(() => ({
   listEventsForUser: vi.fn(),
   listNotesForUser: vi.fn(),
   updateNoteForUser: vi.fn(),
-  searchNotesForUser: vi.fn(),
 }));
 vi.mock("../src/lib/notesService", () => service);
 vi.mock("../src/lib/resourceGuards", () => ({ consumeBudget: vi.fn() }));
 vi.mock("../src/lib/logger", () => ({ logger: { error: vi.fn() } }));
+
+beforeEach(() => {
+  resetAgentAuthThrottle();
+});
 
 it.each([
   { key: "", owner: "user-owner", status: 401 },

@@ -35,8 +35,7 @@ try {
     console.log("  1. Go to https://dashboard.clerk.com");
     console.log("  2. Select your application");
     console.log("  3. Click Users");
-    console.log("  4. Find lt22202@gmail.com");
-    console.log("  5. Copy the User ID (starts with 'user_')");
+    console.log("  4. Copy the User ID (starts with 'user_')");
     process.exit(0);
   }
   
@@ -71,7 +70,8 @@ try {
   }
   
 } catch (error) {
-  console.error(`Error: ${error.message}`);
+  // Never emit connection strings, SQL, or note data.
+  console.error(`Check failed${/^[0-9A-Z]{5}$/.test(error?.code ?? "") ? ` (${error.code})` : ""}`);
   process.exitCode = 1;
 } finally {
   client?.release();

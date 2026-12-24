@@ -2,14 +2,14 @@
 
 ## Migration summary
 
-All 25 notes were reassigned to a single owner (`user_3MOLLE1I97bY19gekkjE6eCzJyy`, lt22202@gmail.com).
+All 25 notes were reassigned to a single owner. Live Clerk user ids and account emails are omitted from this public record.
 
 **Before:**
-- `user_3DAYspds9pMH9VYU5IWLx5yLGHx`: 24 notes
-- `user_3MOLLE1I97bY19gekkjE6eCzJyy`: 1 note
+- previous owner A: 24 notes
+- previous owner B: 1 note
 
 **After:**
-- `user_3MOLLE1I97bY19gekkjE6eCzJyy`: 25 notes
+- configured owner: 25 notes
 
 ## Changes
 
@@ -26,11 +26,11 @@ node check-existing-users.mjs
 Reported:
 - Total notes: 25
 - Notes with NULL user_id: 0
-- Existing owners: 1 (`user_3MOLLE1I97bY19gekkjE6eCzJyy`: 25 notes)
+- Existing owners: 1 (25 notes)
 
 ## Vercel configuration
 
-Ensure `AGENT_OWNER_USER_ID` is set to `user_3MOLLE1I97bY19gekkjE6eCzJyy` in Vercel environment variables.
+Ensure `AGENT_OWNER_USER_ID` is set to the intended Clerk user id in Vercel environment variables.
 
 ## Notes
 

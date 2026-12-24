@@ -19,6 +19,10 @@ export const HealthCheckResponse = zod.object({
  * Legacy full-content array, limited to 10 notes per page. Prefer /notes/page for metadata-only pagination.
  * @summary List notes
  */
+export const listNotesQuerySearchMax = 256;
+
+export const listNotesQueryEventMax = 256;
+
 export const listNotesQueryLimitDefault = 10;
 export const listNotesQueryLimitMax = 10;
 
@@ -29,12 +33,14 @@ export const listNotesQueryOffsetMax = 100000;
 export const ListNotesQueryParams = zod.object({
   search: zod.coerce
     .string()
+    .max(listNotesQuerySearchMax)
     .optional()
     .describe(
       "Case-insensitive substring search across title, event, and content; combines with the event filter",
     ),
   event: zod.coerce
     .string()
+    .max(listNotesQueryEventMax)
     .optional()
     .describe("Filter by event name (partial match)"),
   limit: zod.coerce
@@ -177,31 +183,12 @@ export const ListEventsResponse = zod.object({
 });
 
 /**
- * Returns summary stats for the dashboard
+ * Returns owner-scoped counts and top events without full note bodies
  * @summary Get notes statistics
  */
 export const GetNotesStatsResponse = zod.object({
   totalNotes: zod.int(),
   totalEvents: zod.int(),
-  recentNotes: zod.array(
-    zod.object({
-      id: zod.int(),
-      userId: zod
-        .string()
-        .describe("Clerk user id of the note owner (server-assigned)"),
-      title: zod.string(),
-      event: zod.string(),
-      eventDate: zod
-        .string()
-        .nullable()
-        .describe("ISO date string of when the presentation was given"),
-      content: zod.string().describe("Raw markdown content"),
-      tags: zod.array(zod.string()),
-      filename: zod.string().nullable().describe("Original uploaded filename"),
-      createdAt: zod.string(),
-      updatedAt: zod.string(),
-    }),
-  ),
   topEvents: zod.array(
     zod.object({
       event: zod.string(),
@@ -332,7 +319,7 @@ export const UploadNoteMarkdownResponse = zod.object({
 });
 
 /**
- * Create a note using Authorization Bearer or X-API-Key header authentication. A legacy body apiKey is also accepted. Query-string authentication is not supported.
+ * Create a note using Authorization Bearer or X-API-Key header authentication. Body and query-string credentials are not accepted.
  * @summary Agent upload endpoint
  */
 export const agentUploadNoteBodyFilenameMax = 255;
@@ -346,12 +333,6 @@ export const agentUploadNoteBodyTagsItemMax = 64;
 export const agentUploadNoteBodyTagsMax = 32;
 
 export const AgentUploadNoteBody = zod.object({
-  apiKey: zod
-    .string()
-    .optional()
-    .describe(
-      "Legacy authentication fallback. Prefer Authorization Bearer or X-API-Key headers; an explicit header takes precedence.",
-    ),
   filename: zod.string().min(1).max(agentUploadNoteBodyFilenameMax),
   content: zod
     .string()

@@ -65,14 +65,6 @@ export async function listNoteSummariesForUser(userId: string, filters: ListFilt
   return { notes: rows.slice(0, bounded.limit), hasMore: rows.length > bounded.limit };
 }
 
-export async function searchNotesForUser(
-  userId: string,
-  query: string,
-  limit = 10,
-): Promise<Note[]> {
-  return listNotesForUser(userId, { search: query, limit });
-}
-
 export async function getNoteForUser(
   userId: string,
   id: number,
@@ -98,13 +90,12 @@ export async function listEventsForUser(userId: string): Promise<string[]> {
 export interface NotesStats {
   totalNotes: number;
   totalEvents: number;
-  recentNotes: Note[];
   topEvents: { event: string; count: number }[];
 }
 
 export async function getStatsForUser(userId: string): Promise<NotesStats> {
   const ownerFilter = eq(notesTable.userId, userId);
-  const [totalNotes, totalEvents, recentNotes, topEvents] = await Promise.all([
+  const [totalNotes, totalEvents, topEvents] = await Promise.all([
     db
       .select({ count: sql<number>`count(*)::int` })
       .from(notesTable)
@@ -113,12 +104,6 @@ export async function getStatsForUser(userId: string): Promise<NotesStats> {
       .select({ count: sql<number>`count(distinct ${notesTable.event})::int` })
       .from(notesTable)
       .where(ownerFilter),
-    db
-      .select()
-      .from(notesTable)
-      .where(ownerFilter)
-      .orderBy(desc(notesTable.createdAt))
-      .limit(5),
     db
       .select({
         event: notesTable.event,
@@ -134,7 +119,6 @@ export async function getStatsForUser(userId: string): Promise<NotesStats> {
   return {
     totalNotes: totalNotes[0]?.count ?? 0,
     totalEvents: totalEvents[0]?.count ?? 0,
-    recentNotes,
     topEvents,
   };
 }

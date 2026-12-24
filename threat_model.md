@@ -33,7 +33,7 @@ Production scope for this scan excludes `artifacts/mockup-sandbox`, which is a d
 
 ### Spoofing
 
-The app relies on Clerk sessions for browser users and `AGENT_API_KEY` for machine clients. Protected note endpoints MUST require a valid Clerk-authenticated identity, and agent-only endpoints MUST require a strong secret presented through non-leaky channels. Clerk host/proxy behavior accepts only exact configured `APP_ORIGINS`; forwarded headers select from that allowlist, never create trust. Malformed/multiple values are rejected before forwarding server credentials. The upstream Clerk destination remains fixed.
+The app relies on Clerk sessions for browser users and `AGENT_API_KEY` for machine clients. Protected note endpoints MUST require a valid Clerk-authenticated identity, and agent-only endpoints MUST require a strong secret presented through non-leaky channels. Agent REST and MCP accept only `Authorization: Bearer` or `X-API-Key`; body and query credentials are rejected. Failed agent authentication is throttled in memory per connecting address. Clerk host/proxy behavior accepts only exact configured `APP_ORIGINS`; forwarded headers select from that allowlist, never create trust. Malformed/multiple values are rejected before forwarding server credentials. The upstream Clerk destination remains fixed.
 
 ### Tampering
 
@@ -49,7 +49,7 @@ The API limits JSON to 1 MiB and Markdown to 256 KiB UTF-8, validates bounded me
 
 MCP rejects JSON-RPC arrays before SDK dispatch, after authentication and request-budget charging. This prevents concurrent batched reads from amplifying one HTTP budget charge into many operations. See the [security review](docs/security-review.md) and [release evidence](docs/releases/2026-10-31-hardening.md) for the reproduced bypass, regression coverage, and verification limits.
 
-Residual risks include unauthenticated envelope parsing/authentication costs, per-user-to-global amplification if signup is unrestricted, PostgreSQL substring-scan cost, fixed-window boundary bursts, and direct database writers bypassing app locks/policy. These require hosting/Clerk policy and operations controls; no adversarial production load test establishes protection. Existing oversized legacy notes remain readable rather than silently truncated. Vite dev/preview binds localhost by default with exact host restrictions and is never a production serving strategy.
+Residual risks include unauthenticated envelope parsing costs, per-instance rather than global in-memory agent-auth throttling, per-user-to-global amplification if signup is unrestricted, PostgreSQL substring-scan cost, fixed-window boundary bursts, and direct database writers bypassing app locks/policy. These require hosting/Clerk policy and operations controls; no adversarial production load test establishes protection. Existing oversized legacy notes remain readable rather than silently truncated. Vite dev/preview binds localhost by default with exact host restrictions and is never a production serving strategy.
 
 ### Elevation of Privilege
 

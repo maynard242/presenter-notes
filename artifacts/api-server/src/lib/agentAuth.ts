@@ -3,8 +3,8 @@ import { safeEqual } from "./safeEqual";
 
 /**
  * Extract a bearer token from `Authorization: Bearer ...` or `X-API-Key: ...`.
- * Body fields are intentionally not consulted — secrets in bodies leak into
- * logs and APM tools.
+ * Body fields and query parameters are intentionally not consulted — secrets in
+ * bodies or URLs leak into logs, history, and APM tools.
  */
 export function extractAgentToken(req: Request): string | null {
   const auth = req.headers["authorization"];
@@ -17,13 +17,9 @@ export function extractAgentToken(req: Request): string | null {
   return null;
 }
 
-export function checkAgentApiKey(
-  req: Request,
-  expected: string,
-  bodyKey?: string,
-): boolean {
+export function checkAgentApiKey(req: Request, expected: string): boolean {
   if (!expected) return false;
-  const token = extractAgentToken(req) ?? bodyKey ?? null;
+  const token = extractAgentToken(req);
   if (!token) return false;
   return safeEqual(token, expected);
 }

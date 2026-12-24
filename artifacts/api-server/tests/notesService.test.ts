@@ -85,7 +85,10 @@ describe("notes query boundaries", () => {
 
   it("scopes every stats query to the owner", async () => {
     await getStatsForUser("user-owner");
-    expect(query).toHaveBeenCalledTimes(4);
+    expect(query).toHaveBeenCalledTimes(3);
+    for (const [config] of query.mock.calls) {
+      expect(config.text).not.toMatch(/select \*|"notes"\."content"/);
+    }
     for (const [config, params] of query.mock.calls) {
       expect(config.text).toContain('"notes"."user_id" = $');
       expect(params).toContain("user-owner");

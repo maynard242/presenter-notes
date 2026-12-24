@@ -121,11 +121,6 @@ export interface UploadMarkdownBody {
 
 export interface AgentUploadBody {
   /**
-   * Legacy authentication fallback. Prefer Authorization Bearer or X-API-Key headers; an explicit header takes precedence.
-   * @deprecated
-   */
-  apiKey?: string;
-  /**
    * @minLength 1
    * @maxLength 255
    */
@@ -166,17 +161,18 @@ export type NotesStatsTopEventsItem = {
 export interface NotesStats {
   totalNotes: number;
   totalEvents: number;
-  recentNotes: Note[];
   topEvents: NotesStatsTopEventsItem[];
 }
 
 export type ListNotesParams = {
   /**
    * Case-insensitive substring search across title, event, and content; combines with the event filter
+   * @maxLength 256
    */
   search?: string;
   /**
    * Filter by event name (partial match)
+   * @maxLength 256
    */
   event?: string;
   /**
