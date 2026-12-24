@@ -13,7 +13,7 @@ Production: https://presenter-notes-api-server.vercel.app. See the [hardening re
 - **Search & filter** across title, event, and content; chip-style event filters combine with search
 - **File upload** through the UI (drag-and-drop or file picker)
 - **REST endpoint** for any HTTP-capable agent (Replit Agent, Anthropic API tool use, scripts, etc.)
-- **MCP server** at `/api/mcp` for Claude Desktop, Cursor, and other MCP clients — tools: `upload_note`, `list_notes`, `search_notes`, `get_note`
+- **MCP server** at `/api/mcp` for Claude Desktop, Cursor, and other MCP clients — tools: `upload_note`, `update_note`, `list_notes`, `search_notes`, `list_events`, `get_note`
 - **Bounded browsing** with metadata-only pages, content previews, and Previous/Next controls
 - **Mobile-friendly** responsive layout
 - **Light and dark mode**, toggled from the header (sun/moon icon) or following the OS preference by default; choice is remembered per-browser
@@ -197,9 +197,13 @@ The MCP server is exposed at `POST /api/mcp` using the Streamable HTTP transport
 | Tool | Purpose |
 |------|---------|
 | `upload_note` | Upload markdown content, with optional title/event/date/tags overrides |
-| `list_notes` | Metadata/previews with optional event filter, limit (default 25, max 100) and offset (max 100000); retains JSON array tool output |
-| `search_notes` | Substring search across title, event, content; metadata/previews, limit default 25/max 100 |
+| `update_note` | Update an existing note by numeric `id`. Partial fields: `title`, `event`, `eventDate` (`null` clears the date), `tags`, `content`, `filename` (`null` clears the filename). Same validation, UTF-8 content limit, owner scope, write budget, and storage quota as REST `PATCH /api/notes/:id`. Errors if no fields are provided or the id is missing for the owner. |
+| `list_notes` | Metadata/previews with optional `event` (case-insensitive partial) and `tag` (case-insensitive exact) filters, `limit` (default 25, max 100) and `offset` (max 100000); retains JSON array tool output |
+| `search_notes` | Substring search across title, event, content; optional `tag` filter; metadata/previews; `limit` default 25/max 100; `offset` default 0/max 100000 |
+| `list_events` | Distinct event names for the agent owner (up to 1000), sorted alphabetically |
 | `get_note` | Fetch full content of one note by numeric id |
+
+Note deletion is intentionally omitted from MCP; delete notes in the authenticated web UI.
 
 ### Wiring into Claude Desktop
 
@@ -225,7 +229,7 @@ Claude Desktop speaks MCP over stdio, so wrap the remote URL with `mcp-remote`. 
 }
 ```
 
-Restart Claude Desktop. The four tools will appear in the tool menu, and you can say things like *"upload this markdown to my presenter notes for AI Conf 2025."*
+Restart Claude Desktop. The MCP tools will appear in the tool menu, and you can say things like *"upload this markdown to my presenter notes for AI Conf 2025."*
 
 ### Wiring into other MCP clients (Cursor, etc.)
 

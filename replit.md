@@ -85,9 +85,13 @@ Markdown frontmatter is parsed for title, event, date, and tags. Explicit body f
 
 Tools exposed:
 - `upload_note` — upload markdown content with frontmatter
-- `list_notes` — metadata/previews with optional event filter, limit (25 default/100 max), and offset
-- `search_notes` — substring search across title/event/content
+- `update_note` — partial update of an existing note by id (`eventDate: null` clears the date)
+- `list_notes` — metadata/previews with optional event and tag filters, limit (25 default/100 max), and offset
+- `search_notes` — substring search across title/event/content, with optional tag filter, limit, and offset
+- `list_events` — distinct event names for the agent owner
 - `get_note` — fetch full note by id
+
+Deletion stays in the authenticated web UI; MCP does not expose `delete_note`.
 
 Implementation lives in `artifacts/api-server/src/mcp.ts`.
 
@@ -112,7 +116,7 @@ Claude Desktop speaks MCP over stdio, so wrap the remote URL with `mcp-remote`. 
 }
 ```
 
-Restart Claude Desktop. The four tools appear in the tools menu.
+Restart Claude Desktop. The MCP tools appear in the tools menu.
 
 ## Note on api-zod index.ts
 

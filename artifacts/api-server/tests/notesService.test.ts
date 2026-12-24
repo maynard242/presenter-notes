@@ -14,6 +14,7 @@ import {
   getStatsForUser,
   listEventsForUser,
   listNotesForUser,
+  listNoteSummariesForUser,
   updateNoteForUser,
 } from "../src/lib/notesService";
 vi.mock("../src/lib/resourceGuards", () => ({
@@ -70,6 +71,32 @@ describe("notes query boundaries", () => {
       ...Array(4).fill("%50\\%\\_\\\\' OR 1=1 --%"),
       10,
     ]);
+  });
+
+  it("filters by tag with a bound case-insensitive exact match", async () => {
+    await listNotesForUser("user-owner", { tag: "AI", limit: 10 });
+    const { text, params } = lastQuery();
+    expect(text).toContain('"notes"."user_id" = $');
+    expect(text.toLowerCase()).toContain("unnest");
+    expect(text.toLowerCase()).toContain("lower(");
+    expect(text).not.toContain("AI");
+    expect(params).toEqual(["user-owner", "AI", 10]);
+  });
+
+  it("binds hostile tag input instead of interpolating SQL", async () => {
+    const input = "50%_\\' OR 1=1 --";
+    await listNoteSummariesForUser("user-owner", { tag: input, search: "talk", offset: 5, limit: 25 });
+    const { text, params } = lastQuery();
+    expect(text).not.toContain(input);
+    expect(params).toContain("user-owner");
+    expect(params).toContain(input);
+    expect(params).toContain("%talk%");
+  });
+
+  it.each(["", "x".repeat(65)])("rejects invalid tag filters: %j", async (tag) => {
+    query.mockClear();
+    await expect(listNotesForUser("user-owner", { tag })).rejects.toMatchObject({ statusCode: 400 });
+    expect(query).not.toHaveBeenCalled();
   });
 
   it.each([

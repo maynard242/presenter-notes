@@ -27,7 +27,7 @@ const fields = {
   filename: text(NOTE_LIMITS.filename).nullable().optional(),
 };
 const createSchema = z.object(fields);
-const updateSchema = createSchema.omit({ filename: true }).partial().refine((v) => Object.keys(v).some((key) => v[key as keyof typeof v] !== undefined), "Provide at least one note field");
+const updateSchema = createSchema.partial().refine((v) => Object.keys(v).some((key) => v[key as keyof typeof v] !== undefined), "Provide at least one note field");
 
 function parseInput<T>(schema: z.ZodType<T>, value: unknown): T {
   if (value && typeof value === "object" && "content" in value && typeof value.content === "string" && Buffer.byteLength(value.content, "utf8") > NOTE_LIMITS.contentBytes) {
