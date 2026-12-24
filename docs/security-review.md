@@ -1,6 +1,25 @@
 # Security review
 
-## Agent auth, stats, and pool hardening — 2026-12-24
+## MCP tool expansion: 2026-12-24
+
+Scope: MCP tools added after the header-auth hardening. Not a penetration test.
+
+### Changes
+
+- `/api/mcp` exposes `upload_note`, `update_note`, `list_notes`, `search_notes`, `list_events`, and `get_note`.
+- `list_notes` accepts optional `event` (case-insensitive partial) and `tag` (case-insensitive exact) filters, plus `limit`/`offset` pagination.
+- `search_notes` accepts an optional `tag` filter and `limit`/`offset` pagination.
+- `update_note` applies partial owner-scoped updates through the same validation, write budget, and quota path as REST `PATCH /api/notes/:id`.
+- Note deletion remains in the authenticated web UI. MCP does not expose `delete_note`.
+- Agent authentication remains header-only (`Authorization: Bearer` or `X-API-Key`) and scoped to `AGENT_OWNER_USER_ID`.
+
+### Verification limits
+
+Covered by MCP unit tests with synthetic identities. PostgreSQL integration suites still skip without `TEST_DATABASE_URL`.
+
+---
+
+## Agent auth, stats, and pool hardening: 2026-12-24
 
 Scope: remaining review follow-ups approved for `main`. Not a penetration test.
 
@@ -10,7 +29,7 @@ Scope: remaining review follow-ups approved for `main`. Not a penetration test.
 - **Failed agent-auth throttle:** REST agent upload and `/api/mcp` share an in-memory limiter keyed by the connecting socket address. After 10 failures in 60 seconds the handler returns `429` with `Retry-After`. The map is capped at 1024 clients. Successful authentication clears the client bucket. This is per process/instance, not a global cluster limit.
 - **Stats payload:** `/api/notes/stats` now returns `totalNotes`, `totalEvents`, and `topEvents` only. It no longer loads five full note bodies.
 - **OpenAPI `/notes` filters:** `search` and `event` now declare `maxLength: 256`, matching `/notes/page` and service validation.
-- **PostgreSQL pool:** `PG_POOL_MAX` can set pool size (1–50). Default is 1 on Vercel and 10 otherwise.
+- **PostgreSQL pool:** `PG_POOL_MAX` can set pool size (1 to 50). Default is 1 on Vercel and 10 otherwise.
 - **Health check:** `/api/healthz` remains a lightweight process check and does not query PostgreSQL.
 
 ### Verification limits
@@ -58,7 +77,7 @@ Deployment, migration readback, public smoke checks, user-reported acceptance, a
 - **Distributed resource controls:** one PostgreSQL guard row per authenticated owner, with independent 120-request/20-write fixed minute windows, atomic UPSERT, database clock, and 429/Retry-After. Persistence budget charges commit separately from note writes and survive rejected/rolled-back operations. All app create/update/delete paths use the same owner transaction advisory lock before quota reads. Limits are 1000 notes and 100 MiB UTF-8 text; non-growing legacy edits and deletion remain available without truncation.
 - **MCP batch amplification:** the installed SDK dispatches batch entries concurrently, so one HTTP budget charge previously admitted up to 100 reads. Arrays are now rejected with HTTP 400 / JSON-RPC -32600 after authenticated request charging but before any SDK dispatch. Regressions for empty, two-entry and 100-entry batches fail on the original code and pass with zero storage calls after the fix.
 - **Integration target override:** both PostgreSQL suites now use one pre-connection URL validator rejecting remote hosts, non-test databases, all supplied query options and fragments. Direct tests reject libpq `host`/`hostaddr` overrides without opening a connection.
-- **Bounded reads:** `/api/notes/page` projects metadata and 240-character previews directly in PostgreSQL; limit defaults to 25/max 100 with offset up to 100000 and an ID sort tie-breaker. The UI uses this endpoint and invalidates its cached pages after mutations. Legacy full-content listing is limited to default/max 10; events to 1000; stats retains five recent full notes for compatibility. MCP list/search use SQL-projected previews rather than loading full bodies.
+- **Bounded reads:** `/api/notes/page` projects metadata and 240-character previews directly in PostgreSQL; limit defaults to 25/max 100 with offset up to 100000 and an ID sort tie-breaker. The UI uses this endpoint and invalidates its cached pages after mutations. Legacy full-content listing is limited to default/max 10; events to 1000. At that release, stats retained five recent full notes for compatibility. A later 2026-12-24 change returns counts and top events only. MCP list/search use SQL-projected previews rather than loading full bodies.
 - **Forwarded-header trust:** production Clerk origin/proxy configuration is derived only from exact HTTPS `APP_ORIGINS`. Headers select allowlisted origins, never establish trust. Malformed/multiple values fail before server credentials are forwarded to the fixed Clerk upstream. Missing/invalid production configuration fails closed.
 - **Development exposure:** both Vite servers bind localhost by default and enforce exact hostnames after Vite merges permissive CLI/inline settings and appends bind hosts. Separate array copies prevent Vite mutating the validated allowlist; the Replit overlay was not responsible. LAN binding requires deliberate configuration. Real local HTTP tests reject unlisted hosts on dev and preview servers.
 - **Frontend build warnings:** lazy routes and a real React vendor split bring all browser JavaScript chunks below the existing 500 kB threshold. Unnecessary source directives were removed to eliminate the associated sourcemap diagnostics; warning thresholds are not inflated. The server bundle remains approximately 3.6 MB, which is not a browser chunk.
@@ -92,7 +111,7 @@ Typecheck, workspace build, Vercel packaging, and dependency audit passed. The f
 
 ## Historical first maintenance release
 
-Date: 2026-10-31. Scope: the Presenter Notes application and dependency tree, not a penetration test or vulnerability-free certification.
+Date: 2026-10-31. Scope: the Presenter Notes application and dependency tree, not a penetration test or vulnerability-free certification. The notes below describe that earlier release. Later releases required header-only agent auth, slimmed `/api/notes/stats`, and expanded MCP to six tools.
 
 ### Result
 

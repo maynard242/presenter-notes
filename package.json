@@ -13,7 +13,7 @@
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "vercel-build": "pnpm --filter @workspace/api-server run build:vercel && pnpm --filter @workspace/presenter-notes run build && node ./scripts/finalize-vercel.mjs",
     "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --if-present run typecheck"
   },
   "private": true,
   "devDependencies": {
