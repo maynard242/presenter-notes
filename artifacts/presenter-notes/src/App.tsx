@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn, dark } from "@clerk/themes";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { useTheme } from "@/lib/theme";
 
 // In particular, keep the Markdown editor/renderer out of the landing/auth path.
@@ -15,7 +15,14 @@ const NotesList = lazy(() => import("@/pages/notes-list"));
 const NoteDetail = lazy(() => import("@/pages/note-detail"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -189,12 +196,13 @@ function ProtectedNoteDetail() {
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
   const { resolvedTheme } = useTheme();
+  const appearance = useMemo(() => getClerkAppearance(resolvedTheme), [resolvedTheme]);
 
   return (
     <ClerkProvider
       publishableKey={clerkPubKey}
       proxyUrl={clerkProxyUrl}
-      appearance={getClerkAppearance(resolvedTheme)}
+      appearance={appearance}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
       localization={{

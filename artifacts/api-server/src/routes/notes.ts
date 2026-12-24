@@ -92,7 +92,7 @@ router.get("/notes/stats", requireAuth, async (req, res): Promise<void> => {
 router.post("/notes/upload", requireAuth, async (req, res): Promise<void> => {
   const parsed = UploadNoteMarkdownBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid Markdown upload" });
     return;
   }
   const { userId } = req as AuthedRequest;
@@ -141,7 +141,7 @@ router.post("/notes/agent-upload", async (req, res): Promise<void> => {
 router.post("/notes", requireAuth, async (req, res): Promise<void> => {
   const parsed = CreateNoteBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid note input" });
     return;
   }
   const { userId } = req as AuthedRequest;
@@ -159,7 +159,7 @@ router.post("/notes", requireAuth, async (req, res): Promise<void> => {
 router.get("/notes/:id", requireAuth, async (req, res): Promise<void> => {
   const params = GetNoteParams.safeParse({ id: req.params.id });
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: "Invalid note id" });
     return;
   }
   const { userId } = req as AuthedRequest;
@@ -174,12 +174,12 @@ router.get("/notes/:id", requireAuth, async (req, res): Promise<void> => {
 router.patch("/notes/:id", requireAuth, async (req, res): Promise<void> => {
   const params = UpdateNoteParams.safeParse({ id: req.params.id });
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: "Invalid note id" });
     return;
   }
   const parsed = UpdateNoteBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid note input" });
     return;
   }
   const { userId } = req as AuthedRequest;
@@ -194,7 +194,7 @@ router.patch("/notes/:id", requireAuth, async (req, res): Promise<void> => {
 router.delete("/notes/:id", requireAuth, async (req, res): Promise<void> => {
   const params = DeleteNoteParams.safeParse({ id: req.params.id });
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: "Invalid note id" });
     return;
   }
   const { userId } = req as AuthedRequest;

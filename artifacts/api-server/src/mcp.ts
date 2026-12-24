@@ -63,6 +63,7 @@ function createMcpServer(): McpServer {
         content: z
           .string()
           .max(NOTE_LIMITS.contentBytes)
+          .refine((value) => Buffer.byteLength(value, "utf8") <= NOTE_LIMITS.contentBytes, "Content exceeds 256 KiB")
           .describe(
             "Full markdown content. May start with YAML frontmatter:\n---\ntitle: My Talk\nevent: AI Conf 2025\ndate: 2025-06-01\ntags: [AI, product]\n---\n\n## Body...",
           ),

@@ -14,6 +14,7 @@ import router from "./routes";
 import mcpRouter from "./mcp";
 import { logger } from "./lib/logger";
 import { serviceErrorHandler } from "./lib/errors";
+import { parseCorsOrigins } from "./lib/corsOrigin";
 
 const app: Express = express();
 
@@ -56,9 +57,10 @@ app.use(CLERK_REGISTERED_PROXY_PATH, clerkProxyMiddleware(CLERK_REGISTERED_PROXY
 // (e.g. "https://app.example.com") in production. Falls back to same-origin
 // only when unset, which is correct for single-domain deployments (Vercel,
 // Replit) where the SPA and API share the host.
-const corsOrigin = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean)
-  : false;
+const corsOrigin = parseCorsOrigins(process.env.CORS_ORIGIN);
+if (process.env.CORS_ORIGIN && corsOrigin === false) {
+  logger.warn("CORS_ORIGIN is set but invalid; credentialed cross-origin requests stay disabled.");
+}
 app.use(cors({ credentials: true, origin: corsOrigin }));
 app.use(express.json({ limit: "1mb" }));
 

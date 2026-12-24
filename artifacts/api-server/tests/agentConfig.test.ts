@@ -10,7 +10,6 @@ const service = vi.hoisted(() => ({
   listEventsForUser: vi.fn(),
   listNotesForUser: vi.fn(),
   updateNoteForUser: vi.fn(),
-  searchNotesForUser: vi.fn(),
 }));
 vi.mock("../src/lib/notesService", () => service);
 vi.mock("../src/lib/resourceGuards", () => ({ consumeBudget: vi.fn() }));

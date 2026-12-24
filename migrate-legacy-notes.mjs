@@ -7,19 +7,20 @@ import pg from "pg";
 const args = process.argv.slice(2);
 const userId = args[0];
 
-if (!process.env.DATABASE_URL) {
-  console.error("Set DATABASE_URL in the environment");
-  process.exit(1);
-}
-
-if (!userId || typeof userId !== "string") {
+if (!userId || typeof userId !== "string" || !/^user_[A-Za-z0-9]+$/.test(userId)) {
   console.error("Usage: node migrate-legacy-notes.mjs <clerk-user-id>");
-  console.error("Example: node migrate-legacy-notes.mjs user_2abc123...");
+  console.error("Example: node migrate-legacy-notes.mjs user_2abc123");
+  console.error("Clerk user id must look like user_ followed by letters or digits.");
   console.error("");
   console.error("Find your Clerk user ID:");
   console.error("  1. Sign into your app");
   console.error("  2. Check auth.userId in the browser console");
   console.error("  3. Or find it in Clerk dashboard → Users");
+  process.exit(1);
+}
+
+if (!process.env.DATABASE_URL) {
+  console.error("Set DATABASE_URL in the environment");
   process.exit(1);
 }
 
@@ -123,10 +124,8 @@ try {
 } catch (error) {
   if (client) await client.query("ROLLBACK").catch(() => {});
   console.error("");
-  console.error(`Migration failed: ${error.message}`);
-  if (/^[0-9A-Z]{5}$/.test(error?.code)) {
-    console.error(`PostgreSQL error code: ${error.code}`);
-  }
+  // Never emit pg connection strings, statements, parameters, or note data.
+  console.error(`Migration failed${/^[0-9A-Z]{5}$/.test(error?.code ?? "") ? ` (${error.code})` : ""}`);
   process.exitCode = 1;
 } finally {
   client?.release();

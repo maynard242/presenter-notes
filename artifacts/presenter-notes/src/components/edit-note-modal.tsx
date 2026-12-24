@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useUpdateNote, getGetNoteQueryKey, getListNotesQueryKey, getListNoteSummariesQueryKey, getGetNotesStatsQueryKey, getListEventsQueryKey, Note } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import { markdownExceedsLimit } from "@/lib/note-limits";
 
 interface EditNoteModalProps {
   note: Note;
@@ -44,6 +45,7 @@ export default function EditNoteModal({ note, open, onOpenChange }: EditNoteModa
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (markdownExceedsLimit(content)) return;
     updateMutation.mutate({
       id: note.id,
       data: {
@@ -91,12 +93,13 @@ export default function EditNoteModal({ note, open, onOpenChange }: EditNoteModa
               className="min-h-[250px] font-mono text-sm"
             />
           </div>
+          {markdownExceedsLimit(content) && <p role="alert" className="text-sm text-destructive">Markdown content must be 256 KiB or smaller.</p>}
           {updateMutation.isError && <p role="alert" className="text-sm text-destructive">Could not save note. {updateMutation.error?.message}</p>}
           <DialogFooter className="pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={updateMutation.isPending}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!title || !event || !content || updateMutation.isPending}>
+            <Button type="submit" disabled={!title || !event || !content || markdownExceedsLimit(content) || updateMutation.isPending}>
               {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Save Changes
             </Button>

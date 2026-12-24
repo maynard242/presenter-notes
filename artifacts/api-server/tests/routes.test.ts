@@ -166,6 +166,25 @@ describe("browser routes", () => {
     },
   );
 
+  it("returns generic validation errors without echoing parser internals", async () => {
+    const marker = "UNIQUE_NOTE_BODY_SHOULD_NOT_LEAK";
+    const create = await fetch(`${base}/api/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user": "user-session" },
+      body: JSON.stringify({ title: "", event: "Summit", content: marker }),
+    });
+    expect(create.status).toBe(400);
+    const createBody = await create.json();
+    expect(createBody).toEqual({ error: "Invalid note input" });
+    expect(JSON.stringify(createBody)).not.toContain(marker);
+    expect(JSON.stringify(createBody)).not.toContain("too_small");
+
+    const missing = await fetch(`${base}/api/notes/not-a-number`, { headers: { "x-test-user": "user-session" } });
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ error: "Invalid note id" });
+    expect(service.createNoteForUser).not.toHaveBeenCalled();
+    expect(service.getNoteForUser).not.toHaveBeenCalled();
+  });
   it("uses session ownership for browser reads", async () => {
     service.getNoteForUser.mockResolvedValue(null);
     const res = await fetch(`${base}/api/notes/42`, {

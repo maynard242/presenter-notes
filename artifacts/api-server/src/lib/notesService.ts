@@ -65,14 +65,6 @@ export async function listNoteSummariesForUser(userId: string, filters: ListFilt
   return { notes: rows.slice(0, bounded.limit), hasMore: rows.length > bounded.limit };
 }
 
-export async function searchNotesForUser(
-  userId: string,
-  query: string,
-  limit = 10,
-): Promise<Note[]> {
-  return listNotesForUser(userId, { search: query, limit });
-}
-
 export async function getNoteForUser(
   userId: string,
   id: number,

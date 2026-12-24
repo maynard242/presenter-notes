@@ -6,7 +6,6 @@ const service = vi.hoisted(() => ({
   createNoteFromMarkdown: vi.fn(),
   getNoteForUser: vi.fn(),
   listNotesForUser: vi.fn(),
-  searchNotesForUser: vi.fn(),
   listNoteSummariesForUser: vi.fn(),
 }));
 vi.mock("../src/lib/notesService", () => service);
@@ -23,7 +22,7 @@ beforeAll(async () => {
   vi.stubEnv("AGENT_OWNER_USER_ID", "user-agent-owner");
   const { default: router } = await import("../src/mcp");
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: "1mb" }));
   app.use("/api", router);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -136,6 +135,15 @@ describe("MCP security boundary", () => {
     expect((await result(res)).result.isError).toBe(true);
   });
 
+  it("rejects oversized UTF-8 tool content before storage", async () => {
+    const res = await rpc("tools/call", {
+      name: "upload_note",
+      arguments: { filename: "talk.md", content: "💡".repeat(70_000) },
+    });
+    expect(res.status).toBe(200);
+    expect((await result(res)).result.isError).toBe(true);
+    expect(service.createNoteFromMarkdown).not.toHaveBeenCalled();
+  });
   it("bounds list results before executing storage queries", async () => {
     const res = await rpc("tools/call", {
       name: "list_notes",
