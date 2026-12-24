@@ -2,31 +2,31 @@
 
 ## Project Overview
 
-Presenter Notes is a pnpm monorepo with a React + Vite frontend (`artifacts/presenter-notes`) and an Express 5 API (`artifacts/api-server`) backed by PostgreSQL through Drizzle (`lib/db`). Users authenticate with Replit-managed Clerk. The production app is a personal, login-protected notes system with optional agent ingestion through a REST upload endpoint and an MCP server protected by `AGENT_API_KEY`.
+Presenter Notes is a pnpm monorepo with a React + Vite frontend (`artifacts/presenter-notes`) and an Express 5 API (`artifacts/api-server`) backed by PostgreSQL through Drizzle (`lib/db`). Users authenticate with Replit-managed Clerk. The production app is a personal, login-protected notes system with optional agent access through a REST upload endpoint and an MCP server protected by `AGENT_API_KEY`. MCP can upload, update, list, search, and retrieve notes, and list events. Note deletion stays in the authenticated web UI.
 
 Production scope for this scan excludes `artifacts/mockup-sandbox`, which is a development-only preview environment and is not deployed to production under the current assumptions.
 
 ## Assets
 
-- **User notes and metadata** — note titles, events, dates, tags, filenames, and markdown content. This is the primary business data and may contain private speaking notes or sensitive planning material.
-- **User identities and sessions** — Clerk-backed session state and user identifiers. Compromise would let an attacker impersonate a user or access protected notes.
-- **Agent access secret** — `AGENT_API_KEY`, which gates programmatic note ingestion and MCP access. Exposure would permit direct API access outside the browser flow.
-- **Application secrets** — `DATABASE_URL`, `CLERK_SECRET_KEY`, and related deployment secrets. Compromise would expose the entire notes corpus or allow auth/service abuse.
+- **User notes and metadata**: note titles, events, dates, tags, filenames, and markdown content. This is the primary business data and may contain private speaking notes or sensitive planning material.
+- **User identities and sessions**: Clerk-backed session state and user identifiers. Compromise would let an attacker impersonate a user or access protected notes.
+- **Agent access secret**: `AGENT_API_KEY`, which gates programmatic REST upload and MCP access (upload, update, list, search, get, and event listing). Exposure would permit direct API access outside the browser flow.
+- **Application secrets**: `DATABASE_URL`, `CLERK_SECRET_KEY`, and related deployment secrets. Compromise would expose the entire notes corpus or allow auth/service abuse.
 
 ## Trust Boundaries
 
-- **Browser to API** — all frontend requests cross from an untrusted client into the Express server. Authentication and authorization must be enforced server-side for every note operation.
-- **API to PostgreSQL** — the API server has direct database access through Drizzle. Any authorization flaw or unsafe query at the API layer exposes stored notes.
-- **API to Clerk** — authentication context is supplied by Clerk middleware and proxying. The server must treat headers and session-derived identity as sensitive inputs.
-- **External agent to API/MCP** — REST agent upload and MCP requests cross a separate boundary authenticated only by `AGENT_API_KEY`, not an end-user session.
-- **Authenticated user to other authenticated users** — this app is described as personal and login-protected, so authenticated users must remain isolated from one another’s notes.
-- **Development to production** — `artifacts/mockup-sandbox` is dev-only and should usually be ignored unless production reachability is introduced later.
+- **Browser to API**: all frontend requests cross from an untrusted client into the Express server. Authentication and authorization must be enforced server-side for every note operation.
+- **API to PostgreSQL**: the API server has direct database access through Drizzle. Any authorization flaw or unsafe query at the API layer exposes stored notes.
+- **API to Clerk**: authentication context is supplied by Clerk middleware and proxying. The server must treat headers and session-derived identity as sensitive inputs.
+- **External agent to API/MCP**: REST agent upload and MCP requests cross a separate boundary authenticated only by `AGENT_API_KEY`, not an end-user session. Agent data access is scoped to `AGENT_OWNER_USER_ID`.
+- **Authenticated user to other authenticated users**: this app is described as personal and login-protected, so authenticated users must remain isolated from one another’s notes.
+- **Development to production**: `artifacts/mockup-sandbox` is dev-only and should usually be ignored unless production reachability is introduced later.
 
 ## Scan Anchors
 
 - **Production entry points:** `artifacts/api-server/src/index.ts`, `artifacts/api-server/src/app.ts`, `artifacts/api-server/src/routes/notes.ts`, `artifacts/api-server/src/mcp.ts`, `artifacts/presenter-notes/src/App.tsx`.
 - **Highest-risk code areas:** note CRUD routes, note search/list queries, MCP tools, Clerk proxy middleware, and the `notes` schema in `lib/db/src/schema/notes.ts`.
-- **Public vs authenticated vs admin:** landing/sign-in/sign-up are public; `/api/notes*` requires Clerk auth; `/api/notes/agent-upload` and `/api/mcp` rely on `AGENT_API_KEY`; there is no separate admin surface.
+- **Public vs authenticated vs admin:** landing/sign-in/sign-up are public; `/api/notes*` requires Clerk auth; `/api/notes/agent-upload` and `/api/mcp` rely on header `AGENT_API_KEY` and `AGENT_OWNER_USER_ID`; there is no separate admin surface. MCP exposes upload, update, list, search, get, and event listing. Note deletion stays in the authenticated web UI.
 - **Dev-only areas:** `artifacts/mockup-sandbox/**`.
 
 ## Threat Categories

@@ -1,23 +1,23 @@
 # Presenter Notes
 
-A personal, login-protected website for storing and organizing presentation talking points. Notes are organized by date and event, with substring search, Markdown rendering, and two ways for AI agents to push notes programmatically: a REST endpoint and a Model Context Protocol (MCP) server.
+A personal, login-protected website for storing and organizing presentation talking points. Notes are organized by date and event, with substring search, Markdown rendering, and agent access through a REST upload endpoint and a Model Context Protocol (MCP) server.
 
-Built for speakers who want a quiet, focused space to keep their talks organized — like a well-worn notebook before stepping on stage.
+Built for speakers who want a quiet, focused space to keep their talks organized, like a well-worn notebook before stepping on stage.
 
 Production: https://presenter-notes-api-server.vercel.app. See the [hardening release record](docs/releases/2026-10-31-hardening.md) for the deployed application commit, migration verification, smoke checks, acceptance, and cleanup status.
 
 ## Features
 
-- **Login-protected** with [Clerk](https://clerk.com) — your notes stay yours
+- **Login-protected** with [Clerk](https://clerk.com). Your notes stay yours
 - **Markdown notes** with YAML frontmatter (title, event, date, tags), rendered with `react-markdown` + `remark-gfm`
 - **Search & filter** across title, event, and content; chip-style event filters combine with search
 - **File upload** through the UI (drag-and-drop or file picker)
 - **REST endpoint** for any HTTP-capable agent (Replit Agent, Anthropic API tool use, scripts, etc.)
-- **MCP server** at `/api/mcp` for Claude Desktop, Cursor, and other MCP clients — tools: `upload_note`, `update_note`, `list_notes`, `search_notes`, `list_events`, `get_note`
+- **MCP server** at `/api/mcp` for Claude Desktop, Cursor, Hermes, and other MCP clients. Tools: `upload_note`, `update_note`, `list_notes`, `search_notes`, `list_events`, `get_note`
 - **Bounded browsing** with metadata-only pages, content previews, and Previous/Next controls
 - **Mobile-friendly** responsive layout
 - **Light and dark mode**, toggled from the header (sun/moon icon) or following the OS preference by default; choice is remembered per-browser
-- Warm amber styling, serif headlines, soft background imagery — calm and focused
+- Warm amber styling, serif headlines, soft background imagery. Calm and focused
 
 ## Tech Stack
 
@@ -46,7 +46,7 @@ scripts/              # Shared utility scripts
 
 ## Local Development
 
-Requires Node 24, pnpm 10+, and a PostgreSQL database.
+Requires Node 24, pnpm 12 (see `packageManager` in `package.json`), and a PostgreSQL database.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -91,8 +91,8 @@ The PostgreSQL suites exercise actual atomic rate windows, separately pooled con
 | `CLERK_PUBLISHABLE_KEY` | yes | Clerk frontend publishable key (server-side host derivation) |
 | `VITE_CLERK_PUBLISHABLE_KEY` | yes | Same key, exposed to the Vite frontend |
 | `AGENT_API_KEY` | yes (for agents) | Shared secret protecting both REST `/api/notes/agent-upload` and MCP `/api/mcp`. Choose any strong random string. |
-| `AGENT_OWNER_USER_ID` | yes (for agents) | Clerk user id (e.g. `user_2abc...`) that owns notes created or read by the agent surfaces. Required for agent endpoints; if unset, agent uploads return 503 and MCP tools return an error. Find your id in Clerk's dashboard or by signing in and checking `auth.userId`. |
-| `CORS_ORIGIN` | no | Comma-separated allowlist of origins permitted to make credentialed cross-origin requests (e.g. `https://app.example.com`). Leave unset for single-domain deployments (Vercel/Replit) — same-origin requests don't need CORS. Do not use `*` here; credentialed CORS forbids wildcards. |
+| `AGENT_OWNER_USER_ID` | yes (for agents) | Clerk user id (placeholder form: `user_YOUR_CLERK_USER_ID`) that owns notes created, read, or updated by the agent surfaces. Required for agent endpoints; if unset, agent uploads return 503 and MCP tools return an error. Find your id while signed in by opening the browser DevTools Console and running `window.Clerk?.user?.id`, or copy it from the Clerk Dashboard Users page. |
+| `CORS_ORIGIN` | no | Comma-separated allowlist of origins permitted to make credentialed cross-origin requests (e.g. `https://app.example.com`). Leave unset for single-domain deployments (Vercel/Replit). Same-origin requests do not need CORS. Do not use `*` here; credentialed CORS forbids wildcards. |
 | `PORT` | standalone API only | Listener port; not required by the Vercel handler |
 | `VITE_CLERK_PROXY_URL` | no | Optional frontend Clerk proxy URL |
 | `BASE_PATH` | no | Frontend/sandbox base path; defaults to `/` |
@@ -100,7 +100,7 @@ The PostgreSQL suites exercise actual atomic rate windows, separately pooled con
 | `DEV_SERVER_HOST` | no | Explicit Vite listen host; default `localhost`. LAN listening must be deliberate. |
 | `DEV_ALLOWED_HOSTS` | no | Exact comma-separated additional Vite hostnames; URLs, wildcards, and domain suffix rules are rejected. |
 | `TEST_DATABASE_URL` | integration tests only | Disposable loopback PostgreSQL database whose name ends in `_test`; test schemas are created and dropped. |
-| `PG_POOL_MAX` | no | PostgreSQL pool size, integer 1–50. Defaults to `1` when `VERCEL` is set and `10` otherwise. |
+| `PG_POOL_MAX` | no | PostgreSQL pool size, integer 1 to 50. Defaults to `1` when `VERCEL` is set and `10` otherwise. |
 
 `SESSION_SECRET` is not used. On Replit, Clerk keys are auto-provisioned; set **both** `AGENT_API_KEY` and `AGENT_OWNER_USER_ID` for agent access.
 
@@ -115,8 +115,8 @@ pnpm --filter @workspace/db run push
 ```
 
 Tables:
-- `notes` — id (serial), user_id (required owner), title, event, event_date (text or null), content (Markdown), tags (text[]), filename (nullable), created_at, updated_at
-- `resource_guards` — one row per authenticated owner, with separate request/write minute windows and counters
+- `notes`: id (serial), user_id (required owner), title, event, event_date (text or null), content (Markdown), tags (text[]), filename (nullable), created_at, updated_at
+- `resource_guards`: one row per authenticated owner, with separate request/write minute windows and counters
 
 ### Additive hardening migration (existing owner-scoped databases)
 
@@ -133,7 +133,7 @@ The runner uses a transaction, migration advisory lock, 5-second lock timeout an
 
 - Content/Markdown: **256 KiB UTF-8**, including raw upload frontmatter; JSON envelope: **1 MiB**. Oversized content/envelopes return `413`.
 - Title/event: nonblank, at most **256** characters; filename: at most **255**; tags: at most **32**, each nonblank and at most **64** characters. Invalid input returns `400`.
-- Dates: real calendar dates in `YYYY-MM-DD`, years `0001`–`9999`, or `null` to clear. Invalid new dates are rejected. Existing malformed dates are not rewritten; the UI displays a safe fallback. Partial updates validate only submitted fields, allowing gradual legacy repairs.
+- Dates: real calendar dates in `YYYY-MM-DD`, years `0001` to `9999`, or `null` to clear. Invalid new dates are rejected. Existing malformed dates are not rewritten; the UI displays a safe fallback. Partial updates validate only submitted fields, allowing gradual legacy repairs.
 - Authenticated owner budgets: **120 requests/minute**, plus **20 persistence write attempts/minute**, shared across browser and agent access to that owner. PostgreSQL atomic fixed windows survive serverless restarts; `429` responses include `Retry-After: 60`. A fixed-window boundary can allow adjacent bursts; this is not a smooth sliding-window limit.
 - MCP accepts one JSON-RPC message per HTTP request; arrays/batches return `400` / `-32600` before tool dispatch, preventing batch reads from bypassing the HTTP request budget.
 - Write budget charges commit before note transactions, including quota failures/rollbacks. Invalid input is still charged to the authenticated request budget but may be rejected before the persistence write budget. Unauthenticated traffic creates no budget rows.
@@ -186,11 +186,13 @@ The parser supports a small YAML-like subset: single-line `title`, `event`, `dat
 
 ## MCP Server (for Claude Desktop, Cursor, etc.)
 
-The MCP server is exposed at `POST /api/mcp` using the Streamable HTTP transport in stateless mode. Auth is via the same `AGENT_API_KEY`, sent as a header (no query-param auth — those leak through logs).
+The MCP server is exposed at `POST /api/mcp` using the Streamable HTTP transport in stateless mode. Auth is via the same `AGENT_API_KEY`, sent as a header. Query-param and body-field credentials are rejected because those leak through logs.
 
 **Supported headers:**
 - `Authorization: Bearer <AGENT_API_KEY>`
 - `X-API-Key: <AGENT_API_KEY>`
+
+Agent reads and writes are scoped to `AGENT_OWNER_USER_ID`. MCP does not accept a caller-supplied user id.
 
 ### Tools exposed
 
@@ -231,15 +233,48 @@ Claude Desktop speaks MCP over stdio, so wrap the remote URL with `mcp-remote`. 
 
 Restart Claude Desktop. The MCP tools will appear in the tool menu, and you can say things like *"upload this markdown to my presenter notes for AI Conf 2025."*
 
-### Wiring into other MCP clients (Cursor, etc.)
+### Wiring into a Streamable HTTP MCP client
 
-Most MCP-aware clients accept the same Streamable HTTP URL directly. Point them at `https://<your-deployed-domain>/api/mcp` with an `Authorization: Bearer <AGENT_API_KEY>` header.
+Most MCP-aware clients accept the same Streamable HTTP URL directly. Use placeholders only:
+
+```json
+{
+  "url": "https://<your-deployed-domain>/api/mcp",
+  "headers": {
+    "Authorization": "Bearer <AGENT_API_KEY>"
+  }
+}
+```
+
+`X-API-Key: <AGENT_API_KEY>` is also accepted.
+
+### Wiring into Hermes
+
+Keep the secret in `~/.hermes/.env` and reference it from `~/.hermes/config.yaml`.
+
+`~/.hermes/.env`:
+
+```bash
+PRESENTER_NOTES_AGENT_API_KEY=<AGENT_API_KEY>
+```
+
+`~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  presenter-notes:
+    url: "https://<your-deployed-domain>/api/mcp"
+    headers:
+      Authorization: "Bearer ${PRESENTER_NOTES_AGENT_API_KEY}"
+```
+
+After saving both files, run `/reload mcp` in Hermes so the six tools load.
 
 ## Security Notes
 
 - Both the REST agent endpoint and the MCP endpoint use a single shared `AGENT_API_KEY` secret.
 - Token comparison is constant-time and does not short-circuit on length mismatch.
-- Query-param and body-field auth are intentionally **not** supported — secrets in URLs or bodies leak through proxy logs, browser history, and referer headers.
+- Query-param and body-field auth are intentionally **not** supported. Secrets in URLs or bodies leak through proxy logs, browser history, and referer headers.
 - Failed agent authentication is throttled in memory per connecting address (10 failures / 60 seconds, at most 1024 tracked clients) and returns `429` with `Retry-After`.
 - All user-facing routes require a valid Clerk session.
 - All Drizzle queries use parameter binding.
@@ -252,24 +287,25 @@ Most MCP-aware clients accept the same Streamable HTTP URL directly. Point them 
 
 ### Vercel (recommended)
 
-The build uses Vercel's [Build Output API](https://vercel.com/docs/build-output-api/v3) — `scripts/finalize-vercel.mjs` assembles `.vercel/output/` directly, with the bundled Express app at `functions/api.func/` and the Vite SPA at `static/`. Routing is set explicitly in `config.json`, so there's no reliance on framework auto-detection or filename conventions.
+The build uses Vercel's [Build Output API](https://vercel.com/docs/build-output-api/v3). `scripts/finalize-vercel.mjs` assembles `.vercel/output/` directly, with the bundled Express app at `functions/api.func/` and the Vite SPA at `static/`. Routing is set explicitly in `config.json`, so there's no reliance on framework auto-detection or filename conventions.
 
 **Steps:**
 
 1. Push the repo to GitHub and import it into Vercel.
-2. Leave the framework preset as **Other**. In **Settings → Build & Output Settings**, leave all overrides off — `vercel.json` provides the build and install commands.
+2. Leave the framework preset as **Other**. In **Settings → Build & Output Settings**, leave all overrides off. `vercel.json` provides the build and install commands.
 3. In **Settings → Environment Variables**, set:
    - `DATABASE_URL`
    - `CLERK_SECRET_KEY`
    - `CLERK_PUBLISHABLE_KEY`
    - `VITE_CLERK_PUBLISHABLE_KEY` (same value)
    - `AGENT_API_KEY` (any strong random string)
-   - `AGENT_OWNER_USER_ID` (Clerk user id that owns agent-uploaded notes)
+   - `AGENT_OWNER_USER_ID` (Clerk user id that owns agent-created and agent-read notes)
    - `APP_ORIGINS` (exact HTTPS production origin, plus any deliberately supported custom domains)
    - `CORS_ORIGIN` (only if the frontend is hosted on a different origin from the API)
+   - `PG_POOL_MAX` (optional pool size, integer 1 to 50)
 4. Provision a fresh database or apply/verify the reviewed additive migration above for an existing owner-scoped database **before** deploying this release. Deployment does not run migrations or modify existing notes.
 5. Deploy. `vercel-build` chains: API bundle → Vite build → `finalize-vercel.mjs` (writes `.vercel/output/`). Preview deployment domains must be explicitly included in that environment's `APP_ORIGINS` if API access is intended; arbitrary Vercel domains are not implicitly trusted.
-6. Update your Claude Desktop / Cursor / agent config with the deployed URL: `https://<your-app>.vercel.app/api/mcp`.
+6. Update your Claude Desktop / Cursor / Hermes / agent config with the deployed URL: `https://<your-app>.vercel.app/api/mcp`.
 
 **Notes:**
 

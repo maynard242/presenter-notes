@@ -21,18 +21,18 @@ pnpm workspace monorepo using TypeScript. Personal presenter notes app with Cler
 
 ## Key Commands
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm test` — REST/MCP and database-query regressions with synthetic data
-- `pnpm run security:check` — audit all workspace dependencies
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+- `pnpm run typecheck`: full typecheck across all packages
+- `pnpm run build`: typecheck + build all packages
+- `pnpm test`: REST/MCP and database-query regressions with synthetic data
+- `pnpm run security:check`: audit all workspace dependencies
+- `pnpm --filter @workspace/api-spec run codegen`: regenerate API hooks and Zod schemas from OpenAPI spec
+- `pnpm --filter @workspace/db run push`: push DB schema changes (dev only)
+- `pnpm --filter @workspace/api-server run dev`: run API server locally
 
 ## Artifacts
 
-- `artifacts/presenter-notes` — React + Vite frontend, preview path `/`
-- `artifacts/api-server` — Express 5 API server, preview path `/api`
+- `artifacts/presenter-notes`: React + Vite frontend, preview path `/`
+- `artifacts/api-server`: Express 5 API server, preview path `/api`
 
 ## Authentication
 
@@ -58,7 +58,7 @@ The UI uses `/api/notes/page`: metadata/previews, default 25/max 100 notes with 
 
 ## Agent Integration (REST + MCP)
 
-The `AGENT_API_KEY` secret protects both REST and MCP. Set it and `AGENT_OWNER_USER_ID` in the Secrets tab. Missing configuration fails closed. Use `Authorization: Bearer` or `X-API-Key`; body and query-string credentials are not accepted. See README.md for the current header-only example.
+The `AGENT_API_KEY` secret protects both REST and MCP. Set it and `AGENT_OWNER_USER_ID` in the Secrets tab. Missing configuration fails closed. Use `Authorization: Bearer` or `X-API-Key`; body and query-string credentials are not accepted. Agent operations are scoped to `AGENT_OWNER_USER_ID`. Find that Clerk user id while signed in with `window.Clerk?.user?.id` in the browser DevTools Console, or copy it from the Clerk Dashboard. See README.md for the current header-only example and MCP client setup.
 
 ### REST endpoint (any HTTP-capable agent)
 
@@ -84,12 +84,12 @@ Markdown frontmatter is parsed for title, event, date, and tags. Explicit body f
 `POST /api/mcp` (Streamable HTTP transport, stateless). Auth via `Authorization: Bearer <AGENT_API_KEY>` header (also accepts the `X-API-Key` header). Query-string and body-key authentication are not supported for MCP.
 
 Tools exposed:
-- `upload_note` — upload markdown content with frontmatter
-- `update_note` — partial update of an existing note by id (`eventDate: null` clears the date)
-- `list_notes` — metadata/previews with optional event and tag filters, limit (25 default/100 max), and offset
-- `search_notes` — substring search across title/event/content, with optional tag filter, limit, and offset
-- `list_events` — distinct event names for the agent owner
-- `get_note` — fetch full note by id
+- `upload_note`: upload markdown content with frontmatter
+- `update_note`: partial update of an existing note by id (`eventDate: null` clears the date)
+- `list_notes`: metadata/previews with optional event and tag filters, limit (25 default/100 max), and offset
+- `search_notes`: substring search across title/event/content, with optional tag filter, limit, and offset
+- `list_events`: distinct event names for the agent owner
+- `get_note`: fetch full note by id
 
 Deletion stays in the authenticated web UI; MCP does not expose `delete_note`.
 
@@ -117,6 +117,8 @@ Claude Desktop speaks MCP over stdio, so wrap the remote URL with `mcp-remote`. 
 ```
 
 Restart Claude Desktop. The MCP tools appear in the tools menu.
+
+For Hermes, put `PRESENTER_NOTES_AGENT_API_KEY=<AGENT_API_KEY>` in `~/.hermes/.env`, point `mcp_servers.presenter-notes.url` at `https://<your-deployed-domain>/api/mcp` in `~/.hermes/config.yaml` with `Authorization: Bearer ${PRESENTER_NOTES_AGENT_API_KEY}`, then run `/reload mcp`. README.md has the full placeholder-only examples.
 
 ## Note on api-zod index.ts
 

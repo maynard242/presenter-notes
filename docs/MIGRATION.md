@@ -7,7 +7,7 @@ If you have an existing database from a build before user ownership was enforced
 ### Prerequisites
 
 - Your Neon database URL
-- Your Clerk user ID (find it in Clerk dashboard → Users, or sign in and check `auth.userId`)
+- Your Clerk user ID (while signed in, run `window.Clerk?.user?.id` in the browser DevTools Console, or copy it from Clerk Dashboard → Users)
 
 ### Steps
 
@@ -68,7 +68,7 @@ After migration, ensure these are set in Vercel:
 | Variable | Description |
 |----------|-------------|
 | `DATABASE_URL` | Your Neon connection string |
-| `AGENT_OWNER_USER_ID` | Your Clerk user ID |
+| `AGENT_OWNER_USER_ID` | Your Clerk user ID (`user_YOUR_CLERK_USER_ID`) |
 | `AGENT_API_KEY` | Strong random secret for agent/MCP auth |
 | `APP_ORIGINS` | Your production origin (e.g., `https://presenter-notes-api-server.vercel.app`) |
 | `CLERK_SECRET_KEY` | Clerk backend key |

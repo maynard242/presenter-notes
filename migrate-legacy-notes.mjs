@@ -14,8 +14,8 @@ if (!userId || typeof userId !== "string" || !/^user_[A-Za-z0-9]+$/.test(userId)
   console.error("");
   console.error("Find your Clerk user ID:");
   console.error("  1. Sign into your app");
-  console.error("  2. Check auth.userId in the browser console");
-  console.error("  3. Or find it in Clerk dashboard → Users");
+  console.error("  2. In the browser DevTools Console, run window.Clerk?.user?.id");
+  console.error("  3. Or copy it from Clerk Dashboard, Users");
   process.exit(1);
 }
 
